@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Providers;
+
+use App\Support\PermissionCatalog;
+use App\Support\TenantContext;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(TenantContext::class);
+    }
+
+    public function boot(): void
+    {
+        // API rate limiting for the /api/v1 surface.
+        \Illuminate\Support\Facades\RateLimiter::for('api', function (\Illuminate\Http\Request $request) {
+            return \Illuminate\Cache\RateLimiting\Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+        });
+
+        // Dynamic permission gates derived from the role matrix (SRS section 4).
+        Gate::before(function ($user, $ability) {
+            if ($user instanceof \App\Models\User && $user->isSuperAdmin()) {
+                return true;
+            }
+
+            return null;
+        });
+
+        foreach (PermissionCatalog::allPermissions() as $permission) {
+            Gate::define($permission, function ($user) use ($permission) {
+                // Auto-resolve press context if not yet set (Livewire re-renders bypass middleware)
+                if (TenantContext::id() === null) {
+                    TenantContext::resolveForSession($user);
+                }
+
+                $role = TenantContext::membership()?->role;
+
+                if (! $role) {
+                    return false;
+                }
+
+                return in_array($permission, PermissionCatalog::matrix()[$role] ?? [], true);
+            });
+        }
+    }
+}
