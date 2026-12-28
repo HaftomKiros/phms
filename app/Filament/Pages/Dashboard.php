@@ -14,6 +14,7 @@ use App\Filament\Widgets\YearlySalesChart;
 use App\Support\TenantContext;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Widgets\AccountWidget;
+use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Support\Htmlable;
 
 class Dashboard extends BaseDashboard
@@ -31,16 +32,19 @@ class Dashboard extends BaseDashboard
     public function getWidgets(): array
     {
         return [
+            // Stats load immediately (fast — single cached SQL)
             AccountWidget::class,
             PressDashboardStats::class,
-            MonthlySalesChart::class,
-            YearlySalesChart::class,
-            DailyOrdersChart::class,
-            OrderStatusFunnel::class,
-            ServiceBreakdownChart::class,
-            ProductionStatusChart::class,
-            TopCustomersChart::class,
-            WastageMonthlyChart::class,
+
+            // Charts load lazily after the page renders
+            MonthlySalesChart::make(['lazy' => true]),
+            YearlySalesChart::make(['lazy' => true]),
+            DailyOrdersChart::make(['lazy' => true]),
+            OrderStatusFunnel::make(['lazy' => true]),
+            ServiceBreakdownChart::make(['lazy' => true]),
+            ProductionStatusChart::make(['lazy' => true]),
+            TopCustomersChart::make(['lazy' => true]),
+            WastageMonthlyChart::make(['lazy' => true]),
         ];
     }
 

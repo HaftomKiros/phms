@@ -50,7 +50,7 @@ class OrdersTable
 
                 Action::make('issueInvoice')
                     ->label('Issue Invoice')
-                    ->icon('heroicon-m-document-text')
+                    ->icon('heroicon-o-document-text')
                     ->visible(fn (Order $record) => ! $record->invoices()->exists())
                     ->requiresConfirmation()
                     ->action(function (Order $record) {
@@ -60,7 +60,7 @@ class OrdersTable
 
                 Action::make('recordPayment')
                     ->label('Record Payment')
-                    ->icon('heroicon-m-banknotes')
+                    ->icon('heroicon-o-banknotes')
                     ->visible(fn (Order $record) => $record->outstanding() > 0)
                     ->form([
                         Select::make('method')->options([
@@ -88,3 +88,4 @@ class OrdersTable
             ]);
     }
 }
+

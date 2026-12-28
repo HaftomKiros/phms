@@ -3,9 +3,10 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Widgets\Concerns\ScopedToPress;
-use App\Models\Order;
 use App\Support\TenantContext;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class TopCustomersChart extends ChartWidget
 {
@@ -21,47 +22,41 @@ class TopCustomersChart extends ChartWidget
         $pid      = $this->pressId();
         $currency = TenantContext::currency();
 
-        $rows = Order::withoutGlobalScope('press')
-            ->join('customers', 'customers.id', '=', 'orders.customer_id')
-            ->where('orders.printing_press_id', $pid)
-            ->selectRaw('customers.name as customer_name, SUM(orders.total) as revenue, SUM(orders.paid_total) as paid')
-            ->groupBy('customers.id', 'customers.name')
-            ->orderByDesc('revenue')
-            ->limit(8)
-            ->get();
+        return Cache::remember("widget.top_customers.{$pid}", 300, function () use ($pid, $currency) {
 
-        $colors = [
-            '#0ea5e9','#10b981','#f59e0b','#6366f1',
-            '#f97316','#ec4899','#14b8a6','#8b5cf6',
-        ];
+            $rows = DB::select("
+                SELECT c.name AS customer_name,
+                       SUM(o.total)      AS revenue,
+                       SUM(o.paid_total) AS paid
+                FROM orders o
+                JOIN customers c ON c.id = o.customer_id
+                WHERE o.printing_press_id = ?
+                  AND o.deleted_at IS NULL
+                GROUP BY c.id, c.name
+                ORDER BY revenue DESC
+                LIMIT 8
+            ", [$pid]);
 
-        return [
-            'datasets' => [
-                [
-                    'label'           => "Revenue ({$currency})",
-                    'data'            => $rows->pluck('revenue')->map(fn ($v) => round((float)$v, 2))->all(),
-                    'backgroundColor' => array_slice($colors, 0, $rows->count()),
-                    'borderRadius'    => 6,
+            $colors = ['#0ea5e9','#10b981','#f59e0b','#6366f1','#f97316','#ec4899','#14b8a6','#8b5cf6'];
+            $n = count($rows);
+
+            return [
+                'datasets' => [
+                    ['label' => "Revenue ({$currency})",
+                     'data' => array_map(fn($r) => round((float)$r->revenue, 2), $rows),
+                     'backgroundColor' => array_slice($colors, 0, $n), 'borderRadius' => 6],
+                    ['label' => "Paid ({$currency})",
+                     'data' => array_map(fn($r) => round((float)$r->paid, 2), $rows),
+                     'backgroundColor' => array_map(fn($c) => $c.'55', array_slice($colors, 0, $n)), 'borderRadius' => 6],
                 ],
-                [
-                    'label'           => "Paid ({$currency})",
-                    'data'            => $rows->pluck('paid')->map(fn ($v) => round((float)$v, 2))->all(),
-                    'backgroundColor' => array_map(fn ($c) => $c.'55', array_slice($colors, 0, $rows->count())),
-                    'borderRadius'    => 6,
-                ],
-            ],
-            'labels' => $rows->pluck('customer_name')->all(),
-        ];
+                'labels' => array_map(fn($r) => $r->customer_name, $rows),
+            ];
+        });
     }
 
     protected function getType(): string { return 'bar'; }
-
-    protected function getOptions(): array
-    {
-        return [
-            'indexAxis' => 'y',
-            'scales'    => ['x' => ['beginAtZero' => true]],
-            'plugins'   => ['legend' => ['display' => true]],
-        ];
+    protected function getOptions(): array {
+        return ['indexAxis' => 'y', 'scales' => ['x' => ['beginAtZero' => true]],
+                'plugins' => ['legend' => ['display' => true]]];
     }
 }

@@ -3,9 +3,10 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Widgets\Concerns\ScopedToPress;
-use App\Models\WastageRecord;
 use App\Support\TenantContext;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class WastageMonthlyChart extends ChartWidget
 {
@@ -20,57 +21,50 @@ class WastageMonthlyChart extends ChartWidget
     {
         $pid      = $this->pressId();
         $currency = TenantContext::currency();
-        $labels   = [];
-        $normal   = [];
-        $abnormal = [];
 
-        for ($i = 11; $i >= 0; $i--) {
-            $month    = now()->subMonths($i);
-            $labels[] = $month->format('M Y');
+        return Cache::remember("widget.wastage_monthly.{$pid}", 120, function () use ($pid, $currency) {
 
-            $normal[] = round((float) WastageRecord::withoutGlobalScope('press')
-                ->where('printing_press_id', $pid)
-                ->where('category', 'normal')
-                ->whereYear('created_at',  $month->year)
-                ->whereMonth('created_at', $month->month)
-                ->sum('wastage_cost'), 2);
+            // 1 query for all 12 months × 2 categories (instead of 24 queries)
+            $rows = DB::select("
+                SELECT DATE_FORMAT(created_at,'%Y-%m') AS ym,
+                       category,
+                       SUM(wastage_cost) AS cost
+                FROM wastage_records
+                WHERE printing_press_id = ?
+                  AND created_at >= ?
+                GROUP BY ym, category
+            ", [$pid, now()->subMonths(11)->startOfMonth()->toDateTimeString()]);
 
-            $abnormal[] = round((float) WastageRecord::withoutGlobalScope('press')
-                ->where('printing_press_id', $pid)
-                ->where('category', 'abnormal')
-                ->whereYear('created_at',  $month->year)
-                ->whereMonth('created_at', $month->month)
-                ->sum('wastage_cost'), 2);
-        }
+            $map = [];
+            foreach ($rows as $r) { $map[$r->ym][$r->category] = (float) $r->cost; }
 
-        return [
-            'datasets' => [
-                [
-                    'label'           => "Normal ({$currency})",
-                    'data'            => $normal,
-                    'backgroundColor' => 'rgba(245,158,11,.65)',
-                    'borderColor'     => '#f59e0b',
-                    'borderRadius'    => 5,
+            $labels   = [];
+            $normal   = [];
+            $abnormal = [];
+
+            for ($i = 11; $i >= 0; $i--) {
+                $month    = now()->subMonths($i);
+                $ym       = $month->format('Y-m');
+                $labels[] = $month->format('M Y');
+                $normal[]   = round($map[$ym]['normal']   ?? 0, 2);
+                $abnormal[] = round($map[$ym]['abnormal'] ?? 0, 2);
+            }
+
+            return [
+                'datasets' => [
+                    ['label' => "Normal ({$currency})",   'data' => $normal,
+                     'backgroundColor' => 'rgba(245,158,11,.65)', 'borderColor' => '#f59e0b', 'borderRadius' => 5],
+                    ['label' => "Abnormal ({$currency})", 'data' => $abnormal,
+                     'backgroundColor' => 'rgba(239,68,68,.65)',  'borderColor' => '#ef4444', 'borderRadius' => 5],
                 ],
-                [
-                    'label'           => "Abnormal ({$currency})",
-                    'data'            => $abnormal,
-                    'backgroundColor' => 'rgba(239,68,68,.65)',
-                    'borderColor'     => '#ef4444',
-                    'borderRadius'    => 5,
-                ],
-            ],
-            'labels' => $labels,
-        ];
+                'labels' => $labels,
+            ];
+        });
     }
 
     protected function getType(): string { return 'bar'; }
-
-    protected function getOptions(): array
-    {
-        return [
-            'scales'  => ['x' => ['stacked' => true], 'y' => ['stacked' => true, 'beginAtZero' => true]],
-            'plugins' => ['legend' => ['display' => true]],
-        ];
+    protected function getOptions(): array {
+        return ['scales' => ['x' => ['stacked' => true], 'y' => ['stacked' => true, 'beginAtZero' => true]],
+                'plugins' => ['legend' => ['display' => true]]];
     }
 }

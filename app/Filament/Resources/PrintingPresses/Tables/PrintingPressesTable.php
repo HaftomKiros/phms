@@ -42,7 +42,7 @@ class PrintingPressesTable
 
                 Action::make('approve')
                     ->label('Approve')
-                    ->icon('heroicon-m-check-circle')
+                    ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->visible(fn (PrintingPress $record) => $record->status === 'pending')
                     ->requiresConfirmation()
@@ -54,7 +54,7 @@ class PrintingPressesTable
 
                 Action::make('suspend')
                     ->label('Suspend')
-                    ->icon('heroicon-m-pause-circle')
+                    ->icon('heroicon-o-pause-circle')
                     ->color('danger')
                     ->visible(fn (PrintingPress $record) => $record->status === 'active')
                     ->form([Textarea::make('status_reason')->label('Reason')->required()])
@@ -77,3 +77,4 @@ class PrintingPressesTable
             ]);
     }
 }
+

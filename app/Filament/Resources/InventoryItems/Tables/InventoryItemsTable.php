@@ -49,7 +49,7 @@ class InventoryItemsTable
 
                 Action::make('receiveStock')
                     ->label('Receive')
-                    ->icon('heroicon-m-arrow-down-tray')
+                    ->icon('heroicon-o-arrow-down-tray')
                     ->form([
                         Select::make('warehouse_id')->options(fn () => Warehouse::query()->pluck('name', 'id'))->required(),
                         TextInput::make('quantity')->numeric()->minValue(0.0001)->required(),
@@ -70,7 +70,7 @@ class InventoryItemsTable
 
                 Action::make('issueStock')
                     ->label('Issue')
-                    ->icon('heroicon-m-arrow-up-tray')
+                    ->icon('heroicon-o-arrow-up-tray')
                     ->form([
                         Select::make('warehouse_id')->options(fn () => Warehouse::query()->pluck('name', 'id'))->required(),
                         TextInput::make('quantity')->numeric()->minValue(0.0001)->required(),
@@ -89,7 +89,7 @@ class InventoryItemsTable
 
                 Action::make('transferStock')
                     ->label('Transfer')
-                    ->icon('heroicon-m-arrows-right-left')
+                    ->icon('heroicon-o-arrows-right-left')
                     ->form([
                         Select::make('from_warehouse_id')->options(fn () => Warehouse::query()->pluck('name', 'id'))->required(),
                         Select::make('to_warehouse_id')->options(fn () => Warehouse::query()->pluck('name', 'id'))->required(),
@@ -113,3 +113,4 @@ class InventoryItemsTable
             ]);
     }
 }
+

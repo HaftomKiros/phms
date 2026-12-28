@@ -51,7 +51,7 @@ class DesignTasksTable
 
                 Action::make('uploadArtwork')
                     ->label('Upload Version')
-                    ->icon('heroicon-m-arrow-up-tray')
+                    ->icon('heroicon-o-arrow-up-tray')
                     ->form([
                         FileUpload::make('file')
                             ->disk('private')
@@ -88,7 +88,7 @@ class DesignTasksTable
 
                 Action::make('approveArtwork')
                     ->label('Approve / Revise')
-                    ->icon('heroicon-m-check-badge')
+                    ->icon('heroicon-o-check-badge')
                     ->color('success')
                     ->visible(fn (DesignTask $record) => $record->files()->exists())
                     ->form([
@@ -111,3 +111,4 @@ class DesignTasksTable
             ]);
     }
 }
+

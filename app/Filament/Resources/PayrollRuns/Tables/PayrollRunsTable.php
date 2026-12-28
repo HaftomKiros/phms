@@ -31,7 +31,7 @@ class PayrollRunsTable
             EditAction::make(),
             Action::make('generate')
                 ->label('Re-generate')
-                ->icon('heroicon-m-arrow-path')
+                ->icon('heroicon-o-arrow-path')
                 ->visible(fn (PayrollRun $r) => $r->status === 'draft')
                 ->requiresConfirmation()
                 ->action(function (PayrollRun $r) {
@@ -40,7 +40,7 @@ class PayrollRunsTable
                 }),
             Action::make('approve')
                 ->label('Approve')
-                ->icon('heroicon-m-check-circle')
+                ->icon('heroicon-o-check-circle')
                 ->color('success')
                 ->visible(fn (PayrollRun $r) => $r->status === 'draft')
                 ->requiresConfirmation()
@@ -50,7 +50,7 @@ class PayrollRunsTable
                 }),
             Action::make('markPaid')
                 ->label('Mark Paid')
-                ->icon('heroicon-m-banknotes')
+                ->icon('heroicon-o-banknotes')
                 ->color('success')
                 ->visible(fn (PayrollRun $r) => $r->status === 'approved')
                 ->requiresConfirmation()
@@ -62,7 +62,7 @@ class PayrollRunsTable
         ->headerActions([
             Action::make('generateNew')
                 ->label('Generate Payroll Run')
-                ->icon('heroicon-m-plus')
+                ->icon('heroicon-o-plus')
                 ->form([
                     \Filament\Forms\Components\TextInput::make('period_month')
                         ->label('Period (YYYY-MM)')
@@ -77,3 +77,4 @@ class PayrollRunsTable
         ]);
     }
 }
+

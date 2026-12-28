@@ -3,9 +3,9 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Widgets\Concerns\ScopedToPress;
-use App\Models\OrderItem;
-use App\Models\Service;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class ServiceBreakdownChart extends ChartWidget
 {
@@ -20,42 +20,37 @@ class ServiceBreakdownChart extends ChartWidget
     {
         $pid = $this->pressId();
 
-        // Get top 8 services by revenue for this press
-        $rows = OrderItem::withoutGlobalScopes()
-            ->join('orders', 'orders.id', '=', 'order_items.order_id')
-            ->join('services', 'services.id', '=', 'order_items.service_id')
-            ->where('orders.printing_press_id', $pid)
-            ->selectRaw('services.name as service_name, SUM(order_items.total) as total_revenue')
-            ->groupBy('services.id', 'services.name')
-            ->orderByDesc('total_revenue')
-            ->limit(8)
-            ->get();
+        return Cache::remember("widget.service_breakdown.{$pid}", 300, function () use ($pid) {
 
-        $colors = [
-            '#0ea5e9','#10b981','#f59e0b','#f97316',
-            '#6366f1','#ec4899','#14b8a6','#8b5cf6',
-        ];
+            $rows = DB::select("
+                SELECT s.name AS service_name, SUM(oi.total) AS total_revenue
+                FROM order_items oi
+                JOIN orders o  ON o.id  = oi.order_id
+                JOIN services s ON s.id = oi.service_id
+                WHERE o.printing_press_id = ?
+                  AND o.deleted_at IS NULL
+                GROUP BY s.id, s.name
+                ORDER BY total_revenue DESC
+                LIMIT 8
+            ", [$pid]);
 
-        return [
-            'datasets' => [[
-                'data'            => $rows->pluck('total_revenue')->map(fn ($v) => round((float)$v, 2))->all(),
-                'backgroundColor' => array_slice($colors, 0, $rows->count()),
-                'borderWidth'     => 2,
-                'borderColor'     => '#fff',
-            ]],
-            'labels' => $rows->pluck('service_name')->all(),
-        ];
+            $colors = ['#0ea5e9','#10b981','#f59e0b','#f97316','#6366f1','#ec4899','#14b8a6','#8b5cf6'];
+            $n = count($rows);
+
+            return [
+                'datasets' => [[
+                    'data'            => array_map(fn($r) => round((float)$r->total_revenue, 2), $rows),
+                    'backgroundColor' => array_slice($colors, 0, $n),
+                    'borderWidth'     => 2,
+                    'borderColor'     => '#fff',
+                ]],
+                'labels' => array_map(fn($r) => $r->service_name, $rows),
+            ];
+        });
     }
 
     protected function getType(): string { return 'doughnut'; }
-
-    protected function getOptions(): array
-    {
-        return [
-            'plugins' => [
-                'legend' => ['display' => true, 'position' => 'right'],
-            ],
-            'cutout' => '65%',
-        ];
+    protected function getOptions(): array {
+        return ['plugins' => ['legend' => ['display' => true, 'position' => 'right']], 'cutout' => '65%'];
     }
 }

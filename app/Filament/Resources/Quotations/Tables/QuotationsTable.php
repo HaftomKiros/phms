@@ -41,14 +41,14 @@ class QuotationsTable
 
                 Action::make('markSent')
                     ->label('Send')
-                    ->icon('heroicon-m-paper-airplane')
+                    ->icon('heroicon-o-paper-airplane')
                     ->visible(fn (Quotation $record) => $record->status === 'draft')
                     ->requiresConfirmation()
                     ->action(fn (Quotation $record) => $record->update(['status' => 'sent'])),
 
                 Action::make('convert')
                     ->label('Convert to Order')
-                    ->icon('heroicon-m-arrow-right-circle')
+                    ->icon('heroicon-o-arrow-right-circle')
                     ->visible(fn (Quotation $record) => in_array($record->status, ['accepted', 'sent', 'draft']))
                     ->requiresConfirmation()
                     ->modalDescription('Creates a confirmed order with production jobs and job tickets, preserving the pricing snapshot.')
@@ -68,3 +68,4 @@ class QuotationsTable
             ]);
     }
 }
+

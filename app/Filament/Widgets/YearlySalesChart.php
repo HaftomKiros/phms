@@ -3,9 +3,10 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Widgets\Concerns\ScopedToPress;
-use App\Models\Order;
 use App\Support\TenantContext;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class YearlySalesChart extends ChartWidget
 {
@@ -23,59 +24,43 @@ class YearlySalesChart extends ChartWidget
         $thisYear = (int) now()->year;
         $lastYear = $thisYear - 1;
 
-        $months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        return Cache::remember("widget.yearly_sales.{$pid}.{$thisYear}", 300, function () use ($pid, $currency, $thisYear, $lastYear) {
 
-        $thisYearData = [];
-        $lastYearData = [];
+            // 1 query covers both years (instead of 24 separate queries)
+            $rows = DB::select("
+                SELECT YEAR(created_at) AS yr, MONTH(created_at) AS mn, SUM(total) AS total
+                FROM orders
+                WHERE printing_press_id = ?
+                  AND YEAR(created_at) IN (?, ?)
+                  AND deleted_at IS NULL
+                GROUP BY yr, mn
+            ", [$pid, $thisYear, $lastYear]);
 
-        for ($m = 1; $m <= 12; $m++) {
-            $thisYearData[] = round((float) Order::withoutGlobalScope('press')
-                ->where('printing_press_id', $pid)
-                ->whereYear('created_at', $thisYear)
-                ->whereMonth('created_at', $m)
-                ->sum('total'), 2);
+            $map = [];
+            foreach ($rows as $r) { $map[$r->yr][$r->mn] = (float) $r->total; }
 
-            $lastYearData[] = round((float) Order::withoutGlobalScope('press')
-                ->where('printing_press_id', $pid)
-                ->whereYear('created_at', $lastYear)
-                ->whereMonth('created_at', $m)
-                ->sum('total'), 2);
-        }
+            $thisYearData = [];
+            $lastYearData = [];
+            for ($m = 1; $m <= 12; $m++) {
+                $thisYearData[] = round($map[$thisYear][$m] ?? 0, 2);
+                $lastYearData[] = round($map[$lastYear][$m] ?? 0, 2);
+            }
 
-        return [
-            'datasets' => [
-                [
-                    'label'           => "{$thisYear} ({$currency})",
-                    'data'            => $thisYearData,
-                    'backgroundColor' => 'rgba(16,185,129,.7)',
-                    'borderColor'     => '#10b981',
-                    'borderRadius'    => 6,
+            return [
+                'datasets' => [
+                    ['label' => "{$thisYear} ({$currency})", 'data' => $thisYearData,
+                     'backgroundColor' => 'rgba(16,185,129,.7)', 'borderColor' => '#10b981', 'borderRadius' => 6],
+                    ['label' => "{$lastYear} ({$currency})", 'data' => $lastYearData,
+                     'backgroundColor' => 'rgba(148,163,184,.5)', 'borderColor' => '#94a3b8', 'borderRadius' => 6],
                 ],
-                [
-                    'label'           => "{$lastYear} ({$currency})",
-                    'data'            => $lastYearData,
-                    'backgroundColor' => 'rgba(148,163,184,.5)',
-                    'borderColor'     => '#94a3b8',
-                    'borderRadius'    => 6,
-                ],
-            ],
-            'labels' => $months,
-        ];
+                'labels' => ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+            ];
+        });
     }
 
     protected function getType(): string { return 'bar'; }
-
-    protected function getOptions(): array
-    {
-        return [
-            'scales' => [
-                'x' => ['stacked' => false],
-                'y' => ['beginAtZero' => true],
-            ],
-            'plugins' => [
-                'legend'  => ['display' => true],
-                'tooltip' => ['mode' => 'index', 'intersect' => false],
-            ],
-        ];
+    protected function getOptions(): array {
+        return ['scales' => ['x' => ['stacked' => false], 'y' => ['beginAtZero' => true]],
+                'plugins' => ['legend' => ['display' => true], 'tooltip' => ['mode' => 'index', 'intersect' => false]]];
     }
 }

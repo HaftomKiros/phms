@@ -3,8 +3,9 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Widgets\Concerns\ScopedToPress;
-use App\Models\Order;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class DailyOrdersChart extends ChartWidget
 {
@@ -17,56 +18,50 @@ class DailyOrdersChart extends ChartWidget
 
     protected function getData(): array
     {
-        $pid    = $this->pressId();
-        $labels = [];
-        $counts = [];
-        $amounts = [];
+        $pid = $this->pressId();
 
-        for ($i = 29; $i >= 0; $i--) {
-            $day      = now()->subDays($i);
-            $labels[] = $day->format('d M');
+        return Cache::remember("widget.daily_orders.{$pid}", 60, function () use ($pid) {
 
-            $counts[] = (int) Order::withoutGlobalScope('press')
-                ->where('printing_press_id', $pid)
-                ->whereDate('created_at', $day->toDateString())
-                ->count();
+            // 1 query for 30 days (instead of 60 separate queries)
+            $rows = DB::select("
+                SELECT DATE(created_at) AS day, COUNT(*) AS cnt, SUM(total) AS revenue
+                FROM orders
+                WHERE printing_press_id = ?
+                  AND created_at >= ?
+                  AND deleted_at IS NULL
+                GROUP BY day
+            ", [$pid, now()->subDays(29)->startOfDay()->toDateTimeString()]);
 
-            $amounts[] = round((float) Order::withoutGlobalScope('press')
-                ->where('printing_press_id', $pid)
-                ->whereDate('created_at', $day->toDateString())
-                ->sum('total'), 2);
-        }
+            $map = collect($rows)->keyBy('day');
 
-        return [
-            'datasets' => [
-                [
-                    'label'           => 'Orders (count)',
-                    'data'            => $counts,
-                    'backgroundColor' => 'rgba(245,158,11,.7)',
-                    'borderColor'     => '#f59e0b',
-                    'borderRadius'    => 6,
-                    'yAxisID'         => 'y',
+            $labels = [];
+            $counts = [];
+            $amounts = [];
+
+            for ($i = 29; $i >= 0; $i--) {
+                $day      = now()->subDays($i)->toDateString();
+                $labels[] = now()->subDays($i)->format('d M');
+                $row      = $map->get($day);
+                $counts[]  = $row ? (int) $row->cnt     : 0;
+                $amounts[] = $row ? round((float) $row->revenue, 2) : 0;
+            }
+
+            return [
+                'datasets' => [
+                    ['label' => 'Orders (count)', 'data' => $counts,
+                     'backgroundColor' => 'rgba(245,158,11,.7)', 'borderColor' => '#f59e0b',
+                     'borderRadius' => 6, 'yAxisID' => 'y'],
+                    ['label' => 'Revenue (ETB)', 'data' => $amounts, 'type' => 'line',
+                     'borderColor' => '#f97316', 'backgroundColor' => 'rgba(249,115,22,.08)',
+                     'fill' => true, 'tension' => 0.4, 'yAxisID' => 'y1', 'pointRadius' => 3],
                 ],
-                [
-                    'label'           => 'Revenue (ETB)',
-                    'data'            => $amounts,
-                    'type'            => 'line',
-                    'borderColor'     => '#f97316',
-                    'backgroundColor' => 'rgba(249,115,22,.08)',
-                    'fill'            => true,
-                    'tension'         => 0.4,
-                    'yAxisID'         => 'y1',
-                    'pointRadius'     => 3,
-                ],
-            ],
-            'labels' => $labels,
-        ];
+                'labels' => $labels,
+            ];
+        });
     }
 
     protected function getType(): string { return 'bar'; }
-
-    protected function getOptions(): array
-    {
+    protected function getOptions(): array {
         return [
             'scales' => [
                 'y'  => ['beginAtZero' => true, 'position' => 'left',  'title' => ['display' => true, 'text' => 'Orders']],

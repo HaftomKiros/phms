@@ -3,9 +3,9 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Widgets\Concerns\ScopedToPress;
-use App\Models\Order;
-use App\Models\Quotation;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class OrderStatusFunnel extends ChartWidget
 {
@@ -22,37 +22,43 @@ class OrderStatusFunnel extends ChartWidget
         $y   = now()->year;
         $m   = now()->month;
 
-        $scope = fn ($model) => $model::withoutGlobalScope('press')
-            ->where('printing_press_id', $pid)
-            ->whereYear('created_at', $y)
-            ->whereMonth('created_at', $m);
+        return Cache::remember("widget.order_funnel.{$pid}.{$y}.{$m}", 60, function () use ($pid, $y, $m) {
 
-        $quotations = $scope(Quotation::class)->count();
-        $orders     = $scope(Order::class)->count();
-        $completed  = $scope(Order::class)->where('status', 'completed')->count();
-        $paid       = $scope(Order::class)->where('paid_total', '>', 0)->count();
+            // 1 query instead of 4 (all 4 counts in one CASE statement)
+            $row = DB::selectOne("
+                SELECT
+                    COUNT(*) AS total_orders,
+                    SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) AS completed,
+                    SUM(CASE WHEN paid_total > 0     THEN 1 ELSE 0 END) AS paid
+                FROM orders
+                WHERE printing_press_id = ?
+                  AND YEAR(created_at) = ?
+                  AND MONTH(created_at) = ?
+                  AND deleted_at IS NULL
+            ", [$pid, $y, $m]);
 
-        return [
-            'datasets' => [[
-                'data'            => [$quotations, $orders, $completed, $paid],
-                'backgroundColor' => ['#38bdf8','#0ea5e9','#10b981','#059669'],
-                'borderRadius'    => 6,
-                'borderSkipped'   => false,
-            ]],
-            'labels' => ['Quotations', 'Orders', 'Completed', 'Paid'],
-        ];
+            $quotations = DB::selectOne("
+                SELECT COUNT(*) AS cnt FROM quotations
+                WHERE printing_press_id = ?
+                  AND YEAR(created_at) = ?
+                  AND MONTH(created_at) = ?
+            ", [$pid, $y, $m])->cnt ?? 0;
+
+            return [
+                'datasets' => [[
+                    'data'            => [$quotations, $row->total_orders ?? 0, $row->completed ?? 0, $row->paid ?? 0],
+                    'backgroundColor' => ['#38bdf8','#0ea5e9','#10b981','#059669'],
+                    'borderRadius'    => 6,
+                    'borderSkipped'   => false,
+                ]],
+                'labels' => ['Quotations', 'Orders', 'Completed', 'Paid'],
+            ];
+        });
     }
 
     protected function getType(): string { return 'bar'; }
-
-    protected function getOptions(): array
-    {
-        return [
-            'scales'  => ['y' => ['beginAtZero' => true]],
-            'plugins' => [
-                'legend' => ['display' => false],
-                'tooltip' => ['mode' => 'index'],
-            ],
-        ];
+    protected function getOptions(): array {
+        return ['scales' => ['y' => ['beginAtZero' => true]],
+                'plugins' => ['legend' => ['display' => false], 'tooltip' => ['mode' => 'index']]];
     }
 }

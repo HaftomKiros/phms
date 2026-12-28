@@ -51,7 +51,7 @@ class ProductionJobsTable
 
                 Action::make('start')
                     ->label('Start')
-                    ->icon('heroicon-m-play')
+                    ->icon('heroicon-o-play')
                     ->visible(fn (ProductionJob $record) => $record->status === 'pending')
                     ->requiresConfirmation()
                     ->action(function (ProductionJob $record) {
@@ -63,7 +63,7 @@ class ProductionJobsTable
 
                 Action::make('advanceStage')
                     ->label('Advance Stage')
-                    ->icon('heroicon-m-forward')
+                    ->icon('heroicon-o-forward')
                     ->visible(fn (ProductionJob $record) => $record->status !== 'completed')
                     ->form([
                         TextInput::make('good_quantity')->numeric()->minValue(0)->label('Good output quantity'),
@@ -83,7 +83,7 @@ class ProductionJobsTable
 
                 Action::make('recordWastage')
                     ->label('Record Wastage')
-                    ->icon('heroicon-m-exclamation-triangle')
+                    ->icon('heroicon-o-exclamation-triangle')
                     ->color('danger')
                     ->visible(fn (ProductionJob $record) => $record->status !== 'completed')
                     ->form([
@@ -126,3 +126,4 @@ class ProductionJobsTable
             ]);
     }
 }
+
