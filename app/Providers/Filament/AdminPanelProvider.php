@@ -105,15 +105,15 @@ class AdminPanelProvider extends PanelProvider
         $exitUrl     = url('/exit-press');
         $allPresses  = \App\Models\PrintingPress::where('status','active')->orderBy('name')->get(['id','name','slug']);
 
-        // Build switch-press links
+        // Build switch-press links (open in new tab)
         $switchLinks = '';
         foreach ($allPresses as $p) {
             if ($p->id === $pressId) continue; // skip current
-            $switchLinks .= '<a href="'.url('/switch-press/'.$p->id).'"
+            $switchLinks .= '<a href="'.url('/switch-press/'.$p->id).'" target="_blank"
                style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);
                       color:rgba(255,255,255,.85);padding:.25rem .65rem;border-radius:6px;
                       text-decoration:none;font-size:.72rem;white-space:nowrap;">'
-               .e($p->name).'</a> ';
+               .e($p->name).' ↗</a> ';
         }
 
         return new HtmlString('

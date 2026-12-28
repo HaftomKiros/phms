@@ -4,7 +4,6 @@ namespace App\Filament\Widgets;
 
 use App\Models\AuditLog;
 use App\Models\PrintingPress;
-use App\Support\TenantContext;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
@@ -53,23 +52,14 @@ class SuperAdminPressTable extends BaseWidget
                     ->options(['pending'=>'Pending','active'=>'Active','suspended'=>'Suspended','rejected'=>'Rejected']),
             ])
             ->recordActions([
-                // ── Enter Press ───────────────────────────────────
+                // ── Enter Press (new tab) ─────────────────────────
                 Action::make('enter')
-                    ->label('Enter Press')
-                    ->icon('heroicon-o-arrow-right-circle')
+                    ->label('Open as Owner')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('primary')
                     ->visible(fn (PrintingPress $r) => $r->status === 'active')
-                    ->action(function (PrintingPress $record) {
-                        // Set press context in session so the full press dashboard loads
-                        session(['current_press_id' => $record->id]);
-                        app(TenantContext::class)->setPressId($record->id);
-                        Notification::make()
-                            ->title('Entered: '.$record->name)
-                            ->body('You are now viewing this press. Navigate any module.')
-                            ->success()->send();
-                        // Redirect to dashboard in this press context
-                        return redirect()->route('filament.admin.pages.dashboard');
-                    }),
+                    ->url(fn (PrintingPress $r) => url('/switch-press/'.$r->id))
+                    ->openUrlInNewTab(),
 
                 // ── Approve ───────────────────────────────────────
                 Action::make('approve')
