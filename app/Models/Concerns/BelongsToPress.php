@@ -27,7 +27,23 @@ trait BelongsToPress
 
         static::creating(function ($model) {
             if (empty($model->printing_press_id)) {
-                $model->printing_press_id = TenantContext::id();
+                // Try to resolve from TenantContext first
+                $pressId = TenantContext::id();
+
+                // If still null, try to resolve from the current session user
+                if ($pressId === null && ($user = auth()->user())) {
+                    TenantContext::resolveForSession($user);
+                    $pressId = TenantContext::id();
+                }
+
+                if ($pressId !== null) {
+                    $model->printing_press_id = $pressId;
+                } else {
+                    throw new \RuntimeException(
+                        'Cannot create '.class_basename(static::class).': no active printing press context. '
+                        .'Ensure the user is authenticated and belongs to a press.'
+                    );
+                }
             }
         });
     }
