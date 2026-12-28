@@ -11,36 +11,42 @@ use App\Models\PrintingPress;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 
 class PrintingPressResource extends Resource
 {
     protected static ?string $model = PrintingPress::class;
 
-    protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-office-2';
+    protected static string|\UnitEnum|null   $navigationGroup = 'Platform';
+    protected static ?string $navigationLabel = 'Printing Presses';
+    protected static ?int $navigationSort = 1;
 
-
-    protected static string|\UnitEnum|null $navigationGroup = 'Platform';
+    // ── ALL permissions: Super Admin only ──────────────────────────────
 
     public static function canViewAny(): bool
     {
-        return auth()->user()?->can('presses.view') ?? false;
+        return auth()->user()?->isSuperAdmin() ?? false;
     }
 
     public static function canCreate(): bool
     {
-        return auth()->user()?->can('presses.manage') ?? false;
+        return auth()->user()?->isSuperAdmin() ?? false;
     }
 
     public static function canEdit(\Illuminate\Database\Eloquent\Model $record): bool
     {
-        return auth()->user()?->can('presses.manage') ?? false;
+        return auth()->user()?->isSuperAdmin() ?? false;
     }
 
     public static function canDelete(\Illuminate\Database\Eloquent\Model $record): bool
     {
-        return auth()->user()?->can('presses.manage') ?? false;
+        return auth()->user()?->isSuperAdmin() ?? false;
+    }
+
+    public static function canView(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return auth()->user()?->isSuperAdmin() ?? false;
     }
 
     public static function form(Schema $schema): Schema
@@ -55,20 +61,15 @@ class PrintingPressResource extends Resource
 
     public static function getRelations(): array
     {
-        return [
-            //
-        ];
+        return [];
     }
 
     public static function getPages(): array
     {
         return [
-            'index' => ListPrintingPresses::route('/'),
+            'index'  => ListPrintingPresses::route('/'),
             'create' => CreatePrintingPress::route('/create'),
-            'edit' => EditPrintingPress::route('/{record}/edit'),
+            'edit'   => EditPrintingPress::route('/{record}/edit'),
         ];
     }
 }
-
-
-

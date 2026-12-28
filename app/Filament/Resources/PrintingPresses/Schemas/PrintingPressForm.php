@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\PrintingPresses\Schemas;
 
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
 use Filament\Schemas\Schema;
 
 class PrintingPressForm
@@ -13,40 +13,64 @@ class PrintingPressForm
         return $schema
             ->components([
                 TextInput::make('name')
-                    ->required(),
-                TextInput::make('slug')
-                    ->required(),
-                TextInput::make('code')
-                    ->default(null),
-                TextInput::make('status')
+                    ->label('Press Name')
                     ->required()
-                    ->default('pending'),
-                TextInput::make('status_reason')
-                    ->default(null),
+                    ->maxLength(255)
+                    ->placeholder('e.g. Addis Digital Print'),
+
+                TextInput::make('slug')
+                    ->label('URL Slug')
+                    ->required()
+                    ->alphaDash()
+                    ->unique(ignoreRecord: true)
+                    ->helperText('Lowercase letters, numbers and hyphens only')
+                    ->placeholder('e.g. addis-digital'),
+
+                TextInput::make('code')
+                    ->label('Press Code')
+                    ->maxLength(20)
+                    ->placeholder('e.g. ADDIS'),
+
+                Select::make('status')
+                    ->label('Status')
+                    ->options([
+                        'pending'   => 'Pending Approval',
+                        'active'    => 'Active',
+                        'suspended' => 'Suspended',
+                        'rejected'  => 'Rejected',
+                    ])
+                    ->default('pending')
+                    ->required(),
+
                 TextInput::make('contact_name')
-                    ->default(null),
+                    ->label('Owner / Contact Name')
+                    ->placeholder('e.g. Ato Kebede Alemu'),
+
                 TextInput::make('phone')
                     ->tel()
-                    ->default(null),
+                    ->placeholder('+251911000000'),
+
                 TextInput::make('email')
-                    ->label('Email address')
                     ->email()
-                    ->default(null),
+                    ->placeholder('info@pressname.com'),
+
                 TextInput::make('address')
-                    ->default(null),
+                    ->placeholder('Bole Road, Addis Ababa'),
+
                 TextInput::make('registration_no')
-                    ->default(null),
-                TextInput::make('currency')
-                    ->required()
-                    ->default('ETB'),
-                TextInput::make('timezone')
-                    ->required()
-                    ->default('Africa/Addis_Ababa'),
-                TextInput::make('logo_path')
-                    ->default(null),
-                Textarea::make('settings')
-                    ->default(null)
-                    ->columnSpanFull(),
-            ]);
+                    ->label('Business Registration No.')
+                    ->placeholder('e.g. 15/15/232152'),
+
+                Select::make('currency')
+                    ->options(['ETB' => 'ETB — Ethiopian Birr', 'USD' => 'USD', 'EUR' => 'EUR'])
+                    ->default('ETB')
+                    ->required(),
+
+                Select::make('timezone')
+                    ->options(['Africa/Addis_Ababa' => 'Africa/Addis Ababa (EAT +3)', 'UTC' => 'UTC'])
+                    ->default('Africa/Addis_Ababa')
+                    ->required(),
+            ])
+            ->columns(2);
     }
 }

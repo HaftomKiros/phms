@@ -40,6 +40,10 @@ class AdminPanelProvider extends PanelProvider
                 ),
                 scopes: [\App\Filament\Pages\Auth\Login::class],
             )
+            ->renderHook(
+                PanelsRenderHook::BODY_START,
+                fn (): HtmlString => $this->superAdminBanner(),
+            )
             ->resources($this->getResources())
             ->pages([
                 \App\Filament\Pages\Dashboard::class,
@@ -49,6 +53,8 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->widgets([
                 AccountWidget::class,
+                \App\Filament\Widgets\SuperAdminStats::class,
+                \App\Filament\Widgets\SuperAdminPressTable::class,
                 \App\Filament\Widgets\PressDashboardStats::class,
                 \App\Filament\Widgets\MonthlySalesChart::class,
                 \App\Filament\Widgets\YearlySalesChart::class,
@@ -75,6 +81,50 @@ class AdminPanelProvider extends PanelProvider
                 ResolveTenantContext::class,
                 EnsureUserCanAccessPanel::class,
             ]);
+    }
+
+    private function superAdminBanner(): HtmlString
+    {
+        $user = auth()->user();
+
+        // Only show when Super Admin is inside a press
+        if (!$user || !$user->isSuperAdmin()) {
+            return new HtmlString('');
+        }
+
+        $pressId = \App\Support\TenantContext::id();
+        if (!$pressId) {
+            return new HtmlString('');
+        }
+
+        $press = \App\Models\PrintingPress::find($pressId);
+        if (!$press) {
+            return new HtmlString('');
+        }
+
+        $exitUrl = url('/exit-press');
+
+        return new HtmlString('
+<div style="background:linear-gradient(135deg,#1e3a5f,#0f172a);color:#fff;
+            padding:.6rem 1.5rem;display:flex;align-items:center;justify-content:space-between;
+            font-family:ui-sans-serif,system-ui,sans-serif;font-size:.82rem;
+            border-bottom:2px solid #f59e0b;position:sticky;top:0;z-index:9999;">
+    <div style="display:flex;align-items:center;gap:.6rem;">
+        <span style="background:#f59e0b;color:#0f172a;padding:.2rem .6rem;border-radius:999px;
+                     font-weight:800;font-size:.72rem;letter-spacing:.05em;">ADMIN VIEW</span>
+        <span>You are managing: <strong>'.$press->name.'</strong></span>
+        <span style="color:rgba(255,255,255,.5)">|</span>
+        <span style="color:rgba(255,255,255,.65)">Status: <span style="color:#'.($press->status==='active'?'10b981':'f59e0b').'">'.$press->status.'</span></span>
+    </div>
+    <a href="'.$exitUrl.'"
+       style="background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);
+              color:#fff;padding:.3rem .85rem;border-radius:7px;text-decoration:none;
+              font-weight:600;font-size:.78rem;transition:background .15s;"
+       onmouseover="this.style.background=\'rgba(255,255,255,.22)\'"
+       onmouseout="this.style.background=\'rgba(255,255,255,.12)\'">
+        ← Exit to Platform
+    </a>
+</div>');
     }
 
     private function getResources(): array

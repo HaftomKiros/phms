@@ -8,3 +8,7 @@ Route::get('/', function () {
 
 // Named fallback so the auth middleware's default redirect resolves.
 Route::get('/login', fn () => redirect('/admin/login'))->name('login');
+
+Route::middleware(['auth', 'web'])->group(function () {
+    Route::get('/exit-press', \App\Http\Controllers\ExitPressController::class)->name('exit-press');
+});
