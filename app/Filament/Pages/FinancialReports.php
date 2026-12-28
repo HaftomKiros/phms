@@ -83,21 +83,16 @@ class FinancialReports extends Page
     {
         $user = auth()->user();
         if (! $user) return false;
-
-        // Resolve press context if not yet set (e.g. on Livewire re-render)
+        // Super admin not inside a press → hide press-level finance pages
+        if ($user->isSuperAdmin() && \App\Support\TenantContext::id() === null) return false;
         if (\App\Support\TenantContext::id() === null) {
             \App\Support\TenantContext::resolveForSession($user);
         }
-
-        // Super admins always have access
         if ($user->isSuperAdmin()) return true;
-
-        // Owners and managers always have full access
         $role = \App\Support\TenantContext::membership()?->role;
         if (in_array($role, ['owner', 'manager', 'accountant', 'cashier'], true)) {
             return true;
         }
-
         return $user->can('finance.view');
     }
 }

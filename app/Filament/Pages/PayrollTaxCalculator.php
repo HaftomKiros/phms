@@ -49,7 +49,8 @@ class PayrollTaxCalculator extends Page
     public static function canAccess(): bool
     {
         $user = auth()->user();
-        if (! $user) return false;
+        if (!$user) return false;
+        if ($user->isSuperAdmin() && \App\Support\TenantContext::id() === null) return false;
         if (\App\Support\TenantContext::id() === null) {
             \App\Support\TenantContext::resolveForSession($user);
         }

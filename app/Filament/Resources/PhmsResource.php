@@ -34,6 +34,18 @@ abstract class PhmsResource extends Resource
         }
     }
 
+    /**
+     * Super Admin without an active press context should NOT see press-level resources.
+     * They need to click "Enter Press" first.
+     */
+    protected static function superAdminNeedsPress(): bool
+    {
+        $user = auth()->user();
+        if (!$user) return false;
+        // Super admin with NO press selected → hide all press-level resources
+        return $user->isSuperAdmin() && TenantContext::id() === null;
+    }
+
     public static function getEloquentQuery(): Builder
     {
         static::ensurePress();
@@ -67,5 +79,19 @@ abstract class PhmsResource extends Resource
         // Never allow printing_press_id to be changed via form data
         unset($data['printing_press_id']);
         return $data;
+    }
+
+    /**
+     * Default canViewAny: hide ALL press-level resources from Super Admin
+     * until they "Enter" a specific press. Press users always see resources
+     * scoped to their press if they have the right permission.
+     */
+    public static function canViewAny(): bool
+    {
+        // Super admin not inside a press → hide press resources
+        if (static::superAdminNeedsPress()) {
+            return false;
+        }
+        return true;
     }
 }

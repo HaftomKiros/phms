@@ -25,6 +25,8 @@ class BranchResource extends PhmsResource
 
     public static function canViewAny(): bool
     {
+        // Block super admin if they haven't entered a press yet
+        if (parent::canViewAny() === false) return false;
         return auth()->user()?->can('presses.manage') ?? false;
     }
 
@@ -69,6 +71,7 @@ class BranchResource extends PhmsResource
         ];
     }
 }
+
 
 
 

@@ -24,6 +24,16 @@ class AppServiceProvider extends ServiceProvider
         // Dynamic permission gates derived from the role matrix (SRS section 4).
         Gate::before(function ($user, $ability) {
             if ($user instanceof \App\Models\User && $user->isSuperAdmin()) {
+                // Super Admin has NO press selected → only allow platform-level abilities
+                if (TenantContext::id() === null) {
+                    // Platform abilities always allowed
+                    if (in_array($ability, ['presses.view', 'presses.manage'], true)) {
+                        return true;
+                    }
+                    // All press-level abilities denied — admin must Enter a press first
+                    return false;
+                }
+                // Super Admin inside a press → allow everything
                 return true;
             }
 
@@ -45,6 +55,5 @@ class AppServiceProvider extends ServiceProvider
 
                 return in_array($permission, PermissionCatalog::matrix()[$role] ?? [], true);
             });
-        }
-    }
+        }    }
 }

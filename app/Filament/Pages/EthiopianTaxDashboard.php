@@ -181,6 +181,7 @@ class EthiopianTaxDashboard extends Page
     {
         $user = auth()->user();
         if (!$user) return false;
+        if ($user->isSuperAdmin() && \App\Support\TenantContext::id() === null) return false;
         if (TenantContext::id() === null) TenantContext::resolveForSession($user);
         if ($user->isSuperAdmin()) return true;
         $role = TenantContext::membership()?->role;
