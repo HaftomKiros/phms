@@ -26,11 +26,18 @@ class AppServiceProvider extends ServiceProvider
             if ($user instanceof \App\Models\User && $user->isSuperAdmin()) {
                 // Super Admin has NO press selected → only allow platform-level abilities
                 if (TenantContext::id() === null) {
-                    // Platform abilities always allowed
-                    if (in_array($ability, ['presses.view', 'presses.manage'], true)) {
+                    // Always allowed for Super Admin regardless of press context:
+                    // - Platform management (presses)
+                    // - Catalogue (services, units — admin can set up catalogue before entering a press)
+                    $platformAbilities = [
+                        'presses.view', 'presses.manage',
+                        'services.view', 'services.manage',
+                        'pricing.manage',
+                    ];
+                    if (in_array($ability, $platformAbilities, true)) {
                         return true;
                     }
-                    // All press-level abilities denied — admin must Enter a press first
+                    // All other press-level abilities denied — admin must Enter a press first
                     return false;
                 }
                 // Super Admin inside a press → allow everything

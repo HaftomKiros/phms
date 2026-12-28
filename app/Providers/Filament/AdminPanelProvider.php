@@ -102,24 +102,38 @@ class AdminPanelProvider extends PanelProvider
             return new HtmlString('');
         }
 
-        $exitUrl = url('/exit-press');
+        $exitUrl     = url('/exit-press');
+        $allPresses  = \App\Models\PrintingPress::where('status','active')->orderBy('name')->get(['id','name','slug']);
+
+        // Build switch-press links
+        $switchLinks = '';
+        foreach ($allPresses as $p) {
+            if ($p->id === $pressId) continue; // skip current
+            $switchLinks .= '<a href="'.url('/switch-press/'.$p->id).'"
+               style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);
+                      color:rgba(255,255,255,.85);padding:.25rem .65rem;border-radius:6px;
+                      text-decoration:none;font-size:.72rem;white-space:nowrap;">'
+               .e($p->name).'</a> ';
+        }
 
         return new HtmlString('
 <div style="background:linear-gradient(135deg,#1e3a5f,#0f172a);color:#fff;
-            padding:.6rem 1.5rem;display:flex;align-items:center;justify-content:space-between;
+            padding:.55rem 1.5rem;display:flex;align-items:center;justify-content:space-between;
+            flex-wrap:wrap;gap:.5rem;
             font-family:ui-sans-serif,system-ui,sans-serif;font-size:.82rem;
             border-bottom:2px solid #f59e0b;position:sticky;top:0;z-index:9999;">
-    <div style="display:flex;align-items:center;gap:.6rem;">
+    <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;">
         <span style="background:#f59e0b;color:#0f172a;padding:.2rem .6rem;border-radius:999px;
-                     font-weight:800;font-size:.72rem;letter-spacing:.05em;">ADMIN VIEW</span>
-        <span>You are managing: <strong>'.$press->name.'</strong></span>
-        <span style="color:rgba(255,255,255,.5)">|</span>
-        <span style="color:rgba(255,255,255,.65)">Status: <span style="color:#'.($press->status==='active'?'10b981':'f59e0b').'">'.$press->status.'</span></span>
+                     font-weight:800;font-size:.7rem;letter-spacing:.05em;">ADMIN VIEW</span>
+        <strong>'.e($press->name).'</strong>
+        <span style="color:rgba(255,255,255,.45)">|</span>
+        <span style="color:rgba(255,255,255,.55);font-size:.75rem;">Switch press:</span>
+        '.$switchLinks.'
     </div>
     <a href="'.$exitUrl.'"
        style="background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);
               color:#fff;padding:.3rem .85rem;border-radius:7px;text-decoration:none;
-              font-weight:600;font-size:.78rem;transition:background .15s;"
+              font-weight:600;font-size:.78rem;"
        onmouseover="this.style.background=\'rgba(255,255,255,.22)\'"
        onmouseout="this.style.background=\'rgba(255,255,255,.12)\'">
         ← Exit to Platform

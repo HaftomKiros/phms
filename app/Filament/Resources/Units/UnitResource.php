@@ -25,7 +25,13 @@ class UnitResource extends PhmsResource
 
     public static function canViewAny(): bool
     {
-        return auth()->user()?->can('services.view') ?? false;
+        // Catalogue is visible to Super Admin even without a press context
+        // so they can set up services before entering a press
+        $user = auth()->user();
+        if ($user?->isSuperAdmin()) return true;
+        // Block super admin without press for non-catalogue resources (handled by parent)
+        if (parent::superAdminNeedsPress()) return false;
+        return $user?->can('services.view') ?? false;
     }
 
     public static function canCreate(): bool
@@ -69,6 +75,7 @@ class UnitResource extends PhmsResource
         ];
     }
 }
+
 
 
 
