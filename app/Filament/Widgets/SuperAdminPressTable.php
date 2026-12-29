@@ -52,13 +52,13 @@ class SuperAdminPressTable extends BaseWidget
                     ->options(['pending'=>'Pending','active'=>'Active','suspended'=>'Suspended','rejected'=>'Rejected']),
             ])
             ->recordActions([
-                // ── Enter Press (new tab) ─────────────────────────
+                // ── Open as Owner (new tab, logged in as the press owner) ──
                 Action::make('enter')
                     ->label('Open as Owner')
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('primary')
                     ->visible(fn (PrintingPress $r) => $r->status === 'active')
-                    ->url(fn (PrintingPress $r) => url('/switch-press/'.$r->id))
+                    ->url(fn (PrintingPress $r) => url('/press-login-token/'.$r->id))
                     ->openUrlInNewTab(),
 
                 // ── Approve ───────────────────────────────────────
